@@ -98,7 +98,7 @@ TUN 作为 v2 可选“全局模式”，单独设计权限、前台服务、路
 | 最低 Android | `minSdk 24`（项目 `minSdk 29`，满足） |
 | 无 TUN 模式 | `[flags] no_tun = true` |
 | 无 TUN 下主动访问 | 内置 SOCKS5 或 Port Forward |
-| SOCKS5 配置 | `socks5_proxy = "socks5://127.0.0.1:<port>"` |
+| SOCKS5 配置 | `socks5_proxy = "socks5://0.0.0.0:<port>"` |
 | 关键 TOML 字段 | `instance_name`、`hostname`、`dhcp`、`ipv4`、`listeners`、`socks5_proxy`、`[network_identity]`、`[[peer]]`、`[flags]` |
 | 许可证 | 仓库 `LICENSE` 为 **LGPL-3.0** |
 | 体积参考 | 官方 `app-arm64-release.apk` = 31.4MB（含 Tauri 前端） |
@@ -286,7 +286,7 @@ private fun buildToml(
           "tcp://0.0.0.0:$listenPort",
           "udp://0.0.0.0:$listenPort",
         ]
-        socks5_proxy = "socks5://127.0.0.1:$socksPort"
+        socks5_proxy = "socks5://0.0.0.0:$socksPort"
 
         [network_identity]
         network_name = "${tomlEscape(cfg.networkName)}"
@@ -296,6 +296,7 @@ private fun buildToml(
 
         [flags]
         no_tun = true
+        bind_device = false
         enable_encryption = true
         mtu = 1380
     """.trimIndent()
@@ -304,7 +305,8 @@ private fun buildToml(
 
 说明：
 
-- `socks5_proxy` 必须绑 `127.0.0.1`，不要用 `0.0.0.0`，避免局域网或同机其它 App 直接借用。
+- `socks5_proxy` 绑定 `0.0.0.0`：EasyTier 对「指定 IP」的监听会按地址反查网卡并调用 `SO_BINDTODEVICE`，Android 非 root 应用缺少 `CAP_NET_RAW`，绑 `127.0.0.1` 会返回 `EPERM` 导致实例启动失败。未指定地址（`0.0.0.0`）不会绑网卡，RDP 侧仍用 `127.0.0.1` 回环访问。
+- 代价：内置 SOCKS5 无认证，绑定 `0.0.0.0` 后同网段设备可访问该代理端口，请仅在可信网络使用。
 - `listeners` 端口由应用分配（见 §6.3）；若与其它程序冲突，启动失败后换端口重试一次。
 - `peers` 支持多行，每行一个 `tcp://` / `udp://` / `wg://` URI；公共共享节点也填在这里。
 - TOML 字符串必须转义 `"`、`\` 和换行，避免网络密钥破坏配置。
@@ -400,7 +402,7 @@ listeners = [
   "tcp://0.0.0.0:11010",
   "udp://0.0.0.0:11010",
 ]
-socks5_proxy = "socks5://127.0.0.1:18080"
+socks5_proxy = "socks5://0.0.0.0:18080"
 
 [network_identity]
 network_name = "my-net"
@@ -411,6 +413,7 @@ uri = "tcp://<公共共享节点或自建public节点>:11010"
 
 [flags]
 no_tun = true
+bind_device = false
 enable_encryption = true
 mtu = 1380
 ```
@@ -426,7 +429,7 @@ mtu = 1380
 | 虚拟 IP | `ipv4` | dhcp=false 时使用 |
 | 主机名 | `hostname` | 默认 `peerrdp` |
 | （自动） | `instance_name` | 固定 `peerrdp` |
-| （自动） | `socks5_proxy` | 固定 `socks5://127.0.0.1:<port>` |
+| （自动） | `socks5_proxy` | 固定 `socks5://0.0.0.0:<port>`（见 §6.2 说明） |
 | （自动） | `listeners` | 自动分配端口 |
 | （固定） | `flags.no_tun` | `true` |
 

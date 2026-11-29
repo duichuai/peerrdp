@@ -6,6 +6,14 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 发布产物由 GitHub Actions 在推送 `v*` tag 时自动构建并附加 APK。
 
+## [2.4.5] - 2026-11-29
+
+### 修复
+- 修复 Android 上 EasyTier 实例仍无法启动（`Operation not permitted`）：设置 `bind_device = false` 只影响隧道监听，SOCKS5 监听若绑定 `127.0.0.1` 仍会按地址反查网卡并调用 `SO_BINDTODEVICE("lo")`，非 root 应用缺少 `CAP_NET_RAW` 导致 `EPERM`。现将 `socks5_proxy` 改为 `socks5://0.0.0.0:<port>`（未指定地址时不绑网卡），RDP 侧仍通过 `127.0.0.1` 回环访问
+
+### 安全
+- EasyTier 内置 SOCKS5 无认证，绑定 `0.0.0.0` 后同一局域网/虚拟网段内的设备可访问该代理端口，请仅在可信网络使用
+
 ## [2.4.4] - 2026-11-29
 
 ### 修复

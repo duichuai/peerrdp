@@ -208,7 +208,10 @@ object EasyTierManager {
             appendLine("  \"tcp://0.0.0.0:$listenPort\",")
             appendLine("  \"udp://0.0.0.0:$listenPort\",")
             appendLine("]")
-            appendLine("socks5_proxy = \"socks5://127.0.0.1:$socksPort\"")
+            // 绑定 0.0.0.0 而非 127.0.0.1：EasyTier 对“指定 IP”的监听会按地址反查网卡
+            // 并调用 SO_BINDTODEVICE（lo），Android 非 root 应用该调用返回 EPERM，
+            // 导致实例启动失败（Operation not permitted）。未指定地址(0.0.0.0)不会绑网卡。
+            appendLine("socks5_proxy = \"socks5://0.0.0.0:$socksPort\"")
             appendLine()
             appendLine("[network_identity]")
             appendLine("network_name = \"${tomlEscape(cfg.networkName)}\"")
