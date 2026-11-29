@@ -220,6 +220,9 @@ object EasyTierManager {
             appendLine()
             appendLine("[flags]")
             appendLine("no_tun = true")
+            // Android 非 root 应用没有 CAP_NET_RAW，SO_BINDTODEVICE 会返回 EPERM，
+            // 导致 instance failed to start（Operation not permitted）。必须关闭默认开启的 bind_device。
+            appendLine("bind_device = false")
             appendLine("enable_encryption = true")
             appendLine("mtu = 1380")
         }
