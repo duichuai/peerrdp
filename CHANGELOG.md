@@ -6,6 +6,11 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 发布产物由 GitHub Actions 在推送 `v*` tag 时自动构建并附加 APK。
 
+## [2.4.4] - 2026-11-29
+
+### 修复
+- 修复 Android 上 EasyTier 组网实例无法启动：`flags.bind_device` 默认开启，非 root 应用没有 `CAP_NET_RAW`，`SO_BINDTODEVICE` 返回 `EPERM`（Operation not permitted），实例启动失败并等待 60s 后提示"EasyTier 启动超时"。现在 `[flags]` 显式设置 `bind_device = false`，EasyTier 连接可正常建立
+
 ## [2.4.3] - 2026-11-25
 
 ### 新增
