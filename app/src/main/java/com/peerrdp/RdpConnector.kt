@@ -78,6 +78,12 @@ object RdpConnector {
         val config = dao.getById(configId)
             ?: throw IllegalStateException("Tailscale 配置不存在（可能已被删除），请重新编辑连接绑定配置")
 
+        // 多配置场景：运行中的节点若属于其它配置，先停止再按本次配置重启
+        if (TailscaleManager.isRunning() && TailscaleManager.runningConfigId() != configId) {
+            Log.i(TAG, "Tailscale config changed, restarting tsnet")
+            TailscaleManager.stop()
+        }
+
         if (!TailscaleManager.isRunning()) {
             TailscaleManager.start(context.applicationContext, config)
         }

@@ -207,7 +207,7 @@ DAO 契约：`observeAll()`、`getAll()`、`getById(id)`、`insert`、`update`�
 
 - 数据：`lifecycleScope` 收集 `observeAll()`，`ListAdapter` + `DiffUtil` 提交（比较 `id` 与整对象相等）。
 - 绑定：名称（空则 host）、`host:port`、用户名；空列表显示 `emptyView`。
-- 交互：右下 FAB 新建；右上角菜单分别打开 Tailscale / EasyTier 配置（已有配置时回填最近创建的一条）；点击连接；长按弹出「复制 / 编辑 / 删除」（删除二次确认）。
+- 交互：右下 FAB 新建；右上角菜单分别打开 Tailscale / EasyTier 配置管理列表（列出全部配置，点击编辑、长按删除、底部「新建」）；点击连接；长按弹出「复制 / 编辑 / 删除」（删除二次确认）。
 - 连接：先后台 `touch()`，再判断密码：为空走 `promptPassword()` 对话框，否则直接连接。连接在 `lifecycleScope` 协程中执行并捕获 `Throwable`，失败以 Toast 显示（含可用的组网错误详情）。
 
 ### 5.2 编辑页 `ConnectionEditActivity`
@@ -259,12 +259,12 @@ DAO 契约：`observeAll()`、`getAll()`、`getById(id)`、`insert`、`update`�
 
 ### 5.5 Tailscale 配置页 `TailscaleConfigEditActivity`
 
-- 入口：列表页右上角菜单；已有配置时打开最近创建的一条并回填，否则新建。当前 UI 为单配置快捷编辑，没有配置列表与删除入口（DAO 已提供 `delete`）。
-- 字段：名称、Headscale 控制面 URL、pre-auth key、主机名（默认 `peerrdp`）；`stateDir` 不暴露，由应用自动生成。
+- 入口：列表页右上角菜单打开配置管理列表，支持**多个配置**并存：点击条目编辑、长按删除（二次确认）、底部「新建」进入空白表单；删除后自动刷新列表。
+- 字段：名称、Headscale 控制面 URL、pre-auth key、主机名（默认 `peerrdp`）；`stateDir` 不暴露，由应用自动生成（按配置 id 隔离为 `tailscale-state-<id>`）。
 - 校验：名称、控制面 URL、pre-auth key 非空；通过 `TextInputLayout.error` 提示。保存后 `finish()`。
 - 页面布局：`activity_tailscale_config_edit.xml`（Toolbar + ScrollView + 四个输入框 + 保存按钮）。
 
-`EasyTierConfigEditActivity` 同样从主界面右上角菜单进入，采用单配置快捷编辑。字段包括名称、网络名、网络密钥、对等节点、固定虚拟 IP、DHCP 开关与节点主机名；保存到 `easytier_configs`，与 Tailscale 配置在连接编辑页互斥绑定。
+`EasyTierConfigEditActivity` 同样从主界面右上角菜单的配置管理列表进入，支持多配置的新建、编辑与删除。字段包括名称、网络名、网络密钥、对等节点、固定虚拟 IP、DHCP 开关与节点主机名；保存到 `easytier_configs`，与 Tailscale 配置在连接编辑页互斥绑定。
 
 ### 5.6 Tailscale 管理器 `TailscaleManager`
 
@@ -278,6 +278,9 @@ DAO 契约：`observeAll()`、`getAll()`、`getById(id)`、`insert`、`update`�
 | `suspend status(): String` | `running` / `starting` / `stopped` / `error` |
 | `suspend tailnetIP(): String` | 节点虚拟 IP，未就绪返回空串 |
 | `suspend stop()` | 停止 SOCKS5 与 tsnet，释放资源 |
+| `runningConfigId(): Long` | 当前运行节点对应的配置 id，未运行返回 0；用于多配置切换判断 |
+
+多配置说明：同一时刻只运行一个 tsnet 节点，`RdpConnector` 在启动前比对 `runningConfigId()`，与本次连接绑定的配置不一致时先 `stop()` 再按新配置重启；各配置的 `stateDir` 按 id 隔离，节点身份互不覆盖。
 | `fun socks5Address(): String?` | 已启动的代理地址 |
 | `fun isRunning(): Boolean` | 进程内是否已有 tsnet 实例 |
 

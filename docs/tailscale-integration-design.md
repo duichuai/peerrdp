@@ -323,10 +323,10 @@ gomobile bind -target=android/arm64 \
 
 ### 5.2 Tailscale 配置页 `TailscaleConfigEditActivity`（实际实现）
 
-- 入口：主界面左下 FAB；已有配置时打开最近创建的一条并回填，否则新建。
-- 表单：名称、Headscale 控制面 URL、pre-auth key、节点名；`stateDir` 自动生成。
+- 入口：主界面右上角菜单打开配置管理列表；列表展示全部已保存配置，点击条目编辑、长按删除（二次确认）、底部「新建」创建新配置。
+- 表单：名称、Headscale 控制面 URL、pre-auth key、节点名；`stateDir` 自动生成（按配置 id 隔离）。
 - 校验：名称 / 控制面 URL / authKey 非空，错误显示在 `TextInputLayout.error`。
-- 保存后 `finish()`；没有配置列表、删除与「测试连通性 / 显示虚拟 IP」入口（属待办）。
+- 保存后 `finish()`；暂未提供「测试连通性 / 显示虚拟 IP」入口（属待办）。
 
 ### 5.3 连接编辑页改造 `ConnectionEditActivity`
 
@@ -356,7 +356,7 @@ object TailscaleManager {
 - 所有 gomobile JNI 调用都是阻塞的，统一 `withContext(Dispatchers.IO)` + `Mutex` 串行化
 - 启动前从 `ConnectivityManager` 读取活动网络的接口名 / 地址 / 默认网关，调用 `Tsnetandroid.setNetworkInfo`
 - `stateDir` 为空时生成 `filesDir/tailscale-state-<id>`；tsnet 日志写到该目录 `tsnet.log`
-- 单实例：同一时间只运行一个 tsnet 节点；SOCKS5 监听 `127.0.0.1:随机端口`，仅本地可用
+- 单实例：同一时间只运行一个 tsnet 节点；`runningConfigId()` 记录当前节点对应的配置，`RdpConnector` 在启动前比对，配置不同则先 `stop()` 再按新配置重启；SOCKS5 监听 `127.0.0.1:随机端口`，仅本地可用
 - 启动失败时 `close()` 清理并附带 `tsnet.log` 尾部抛异常
 
 ### 5.5 RDP 连接流程改造 `RdpConnector`

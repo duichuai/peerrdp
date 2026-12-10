@@ -12,14 +12,14 @@ PeerRDP 是一个面向 Android 的远程桌面（RDP）客户端。引擎基于
 - 英文/符号键直接发送扫描码；中文建议使用远端输入法上屏
 - 悬浮工具栏提供「粘贴文本」：在手机本地输入框中输入或粘贴任意文本，确认后同步本地与远端剪贴板并发送 Ctrl+V，由远端应用完成粘贴；自动保存最近 30 条历史记录，点击历史回填、长按删除单条、可一键清空
 - 连接配置复制后新建
-- Tailscale（可选）：保存 Headscale 控制面 URL / pre-auth key / 节点名，RDP 连接可绑定该配置；RDP 流量经应用内 tsnet 的本地 SOCKS5 代理进入 tailnet（用户态运行，不申请 `VpnService`，不与系统其他 VPN 冲突）
-- EasyTier（可选）：保存网络名 / 网络密钥 / 对等节点，RDP 连接可绑定该配置；以 no_tun 模式运行并将流量交给内置 SOCKS5，同样不申请 `VpnService`。与 Tailscale 配置互斥
+- Tailscale（可选）：可保存多个 Headscale 配置（控制面 URL / pre-auth key / 节点名），每个 RDP 连接绑定其中一条；RDP 流量经应用内 tsnet 的本地 SOCKS5 代理进入 tailnet（用户态运行，不申请 `VpnService`，不与系统其他 VPN 冲突）
+- EasyTier（可选）：可保存多个网络配置（网络名 / 网络密钥 / 对等节点），每个 RDP 连接绑定其中一条；以 no_tun 模式运行并将流量交给内置 SOCKS5，同样不申请 `VpnService`。与 Tailscale 配置互斥
 
 ## Tailscale 组网（可选）
 
 1. 准备自托管 Headscale 控制面（部署与 nginx 反代说明见 `peerrdp-secrets/network-setup-guide.md`）。
 2. 目标 Windows 主机安装 Tailscale 客户端并加入同一 tailnet，记录其 `100.x.y.z` 虚拟 IP。
-3. 打开主界面右上角菜单 →「Tailscale 配置」，填写控制面 URL、pre-auth key、节点名后保存。
+3. 打开主界面右上角菜单 →「Tailscale 配置」，在配置列表中点击「新建」，填写控制面 URL、pre-auth key、节点名后保存（可保存多个配置，长按条目可删除）。
 4. 编辑 RDP 连接，在「组网方式」下拉框选择 Tailscale，再选择该配置；主机地址填写目标主机的 tailnet IP（当前未使用 MagicDNS）。
 5. 点击连接：应用自动启动 tsnet 并等待节点进入 `running`（最长 60 秒），随后通过 `127.0.0.1` 上的 SOCKS5 代理发起 RDP。直连或 DERP 中继由 Tailscale 自动选择。
 
@@ -30,7 +30,7 @@ PeerRDP 是一个面向 Android 的远程桌面（RDP）客户端。引擎基于
 1. 准备一个 EasyTier 公共节点或按官方文档自建 public server（例如 `tcp://your-vps:11010`），作为双方的对等节点。
 2. 目标 Windows 主机安装 [EasyTier](https://github.com/EasyTier/EasyTier/releases)（GUI 或命令行均可），用相同的网络名与网络密钥加入网络，保持在线。
 3. 在 Windows 端查看本机虚拟 IP：EasyTier GUI 的节点列表，或 CLI 执行 `easytier-cli node`，记下 `virtual_ipv4`（默认 `10.144.144.x` 网段）。
-4. 打开主界面右上角菜单 →「EasyTier 配置」，填写名称、网络名、网络密钥、对等节点（每行一条），虚拟 IP 默认 DHCP 自动分配；保存。
+4. 打开主界面右上角菜单 →「EasyTier 配置」，点击「新建」填写名称、网络名、网络密钥、对等节点（每行一条），虚拟 IP 默认 DHCP 自动分配；保存（可保存多个配置，长按条目可删除）。
 5. 编辑 RDP 连接，在「组网方式」下拉框选择该 EasyTier 配置；主机地址填写目标主机的 EasyTier 虚拟 IP。
 6. 点击连接：应用启动 EasyTier 实例并等待就绪（最长 60 秒），随后通过 `127.0.0.1` 上的 SOCKS5 代理发起 RDP。
 

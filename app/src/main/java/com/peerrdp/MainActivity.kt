@@ -10,8 +10,10 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ListView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -109,28 +111,112 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    /** 已有 Tailscale 配置则回填编辑，没有则新建 */
+    /** Tailscale 组网配置管理：支持多个配置的新建、点击编辑与长按删除 */
     private fun openTailscaleConfig() {
         lifecycleScope.launch {
-            val existing = db.tailscaleConfigDao().getAll().firstOrNull()
-            val intent = Intent(this@MainActivity, TailscaleConfigEditActivity::class.java)
-            if (existing != null) {
-                intent.putExtra(TailscaleConfigEditActivity.EXTRA_CONFIG_ID, existing.id)
-            }
-            startActivity(intent)
+            val configs = db.tailscaleConfigDao().getAll()
+            showConfigManager(
+                title = "Tailscale 配置",
+                entries = configs.map { it.name.ifEmpty { it.controlURL } },
+                onNew = {
+                    startActivity(Intent(this@MainActivity, TailscaleConfigEditActivity::class.java))
+                },
+                onEdit = { index ->
+                    startActivity(
+                        Intent(this@MainActivity, TailscaleConfigEditActivity::class.java)
+                            .putExtra(TailscaleConfigEditActivity.EXTRA_CONFIG_ID, configs[index].id)
+                    )
+                },
+                onDelete = { index ->
+                    val config = configs[index]
+                    confirmDeleteConfig("Tailscale", config.name.ifEmpty { config.controlURL }) {
+                        lifecycleScope.launch {
+                            db.tailscaleConfigDao().delete(config.id)
+                            openTailscaleConfig()
+                        }
+                    }
+                }
+            )
         }
     }
 
-    /** 已有 EasyTier 配置则回填编辑，没有则新建 */
+    /** EasyTier 组网配置管理：支持多个配置的新建、点击编辑与长按删除 */
     private fun openEasyTierConfig() {
         lifecycleScope.launch {
-            val existing = db.easytierConfigDao().getAll().firstOrNull()
-            val intent = Intent(this@MainActivity, EasyTierConfigEditActivity::class.java)
-            if (existing != null) {
-                intent.putExtra(EasyTierConfigEditActivity.EXTRA_CONFIG_ID, existing.id)
-            }
-            startActivity(intent)
+            val configs = db.easytierConfigDao().getAll()
+            showConfigManager(
+                title = "EasyTier 配置",
+                entries = configs.map { it.name },
+                onNew = {
+                    startActivity(Intent(this@MainActivity, EasyTierConfigEditActivity::class.java))
+                },
+                onEdit = { index ->
+                    startActivity(
+                        Intent(this@MainActivity, EasyTierConfigEditActivity::class.java)
+                            .putExtra(EasyTierConfigEditActivity.EXTRA_CONFIG_ID, configs[index].id)
+                    )
+                },
+                onDelete = { index ->
+                    val config = configs[index]
+                    confirmDeleteConfig("EasyTier", config.name) {
+                        lifecycleScope.launch {
+                            db.easytierConfigDao().delete(config.id)
+                            openEasyTierConfig()
+                        }
+                    }
+                }
+            )
         }
+    }
+
+    /**
+     * 通用组网配置管理对话框：列出全部配置，点击编辑、长按删除，底部「新建」。
+     * [entries] 与回调下标一一对应；为空时显示占位提示。
+     */
+    private fun showConfigManager(
+        title: String,
+        entries: List<String>,
+        onNew: () -> Unit,
+        onEdit: (Int) -> Unit,
+        onDelete: (Int) -> Unit
+    ) {
+        val labels = entries.ifEmpty { listOf("暂无配置，点击「新建」添加") }
+        lateinit var dialog: AlertDialog
+        val listView = ListView(this).apply {
+            adapter = ArrayAdapter(
+                this@MainActivity,
+                android.R.layout.simple_list_item_1,
+                labels
+            )
+            setOnItemClickListener { _, _, position, _ ->
+                if (entries.isNotEmpty()) {
+                    dialog.dismiss()
+                    onEdit(position)
+                }
+            }
+            setOnItemLongClickListener { _, _, position, _ ->
+                if (entries.isNotEmpty()) {
+                    dialog.dismiss()
+                    onDelete(position)
+                }
+                true
+            }
+        }
+        dialog = AlertDialog.Builder(this)
+            .setTitle(title)
+            .setView(listView)
+            .setPositiveButton("新建") { _, _ -> onNew() }
+            .setNegativeButton("关闭", null)
+            .create()
+        dialog.show()
+    }
+
+    private fun confirmDeleteConfig(kind: String, name: String, onConfirm: () -> Unit) {
+        AlertDialog.Builder(this)
+            .setMessage("删除 $kind 配置「$name」？\n已绑定该配置的连接需要重新选择组网方式后才能连接。")
+            .setPositiveButton(R.string.delete) { _, _ -> onConfirm() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun onConnect(conn: ConnectionEntity) {

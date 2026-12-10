@@ -28,6 +28,10 @@ object TailscaleManager {
     @Volatile
     private var socks5Addr: String? = null
 
+    /** 当前运行节点对应的配置 id；0 表示未运行。用于多配置切换时判断是否需要重启。 */
+    @Volatile
+    private var runningConfigId: Long = 0
+
     /** 启动 tsnet 节点。JNI 阻塞调用在 IO 线程执行；启动后轮询 [status] 直到 "running"。 */
     suspend fun start(context: Context, config: TailscaleConfigEntity) =
         withContext(Dispatchers.IO) {
@@ -71,6 +75,7 @@ object TailscaleManager {
                     throw RuntimeException("${t.message}\n$tail", t)
                 }
                 server = srv
+                runningConfigId = config.id
                 Log.i(TAG, "tsnet started, control=${config.controlURL}")
             }
         }
@@ -126,11 +131,15 @@ object TailscaleManager {
             }
             server = null
             socks5Addr = null
+            runningConfigId = 0
             Log.i(TAG, "tsnet stopped")
         }
     }
 
     fun isRunning(): Boolean = server != null
+
+    /** 当前运行节点对应的配置 id；未运行返回 0。 */
+    fun runningConfigId(): Long = runningConfigId
 
     /** 从 ConnectivityManager 读取活动网络的接口名/地址/默认网关，注入 Go 侧 netmon。 */
     private fun injectNetworkInfo(context: Context) {
