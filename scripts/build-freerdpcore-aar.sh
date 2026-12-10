@@ -750,19 +750,67 @@ DIALOG_METHODS = r'''	// 粘贴历史：本地 SharedPreferences（JSON），仅
 		savePasteHistory(list);
 	}
 
+	// 从主题读取颜色（自动跟随 DayNight）；读取失败时用 fallback
+	private int themeColor(int attr, int fallback)
+	{
+		android.content.res.TypedArray a = getTheme().obtainStyledAttributes(new int[] { attr });
+		try {
+			android.content.res.ColorStateList csl = a.getColorStateList(0);
+			return csl != null ? csl.getDefaultColor() : fallback;
+		} finally {
+			a.recycle();
+		}
+	}
+
+	// 按比例把 overlay 混进 base，用于生成输入框填充、描边和分割线等层级色
+	private static int blendColor(int base, int overlay, float ratio)
+	{
+		return android.graphics.Color.rgb(
+			Math.round(android.graphics.Color.red(base) * (1 - ratio) + android.graphics.Color.red(overlay) * ratio),
+			Math.round(android.graphics.Color.green(base) * (1 - ratio) + android.graphics.Color.green(overlay) * ratio),
+			Math.round(android.graphics.Color.blue(base) * (1 - ratio) + android.graphics.Color.blue(overlay) * ratio));
+	}
+
+	private int dp(float value)
+	{
+		return Math.round(value * getResources().getDisplayMetrics().density);
+	}
+
+	// 圆角背景，可带描边；用于输入框与历史列表容器
+	private android.graphics.drawable.GradientDrawable roundedBackground(int fill, int stroke)
+	{
+		android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+		shape.setColor(fill);
+		shape.setCornerRadius(dp(12));
+		shape.setStroke(Math.max(1, dp(1)), stroke);
+		return shape;
+	}
+
 	// 弹出本地输入框：可直接输入，也可点击历史记录回填；粘贴成功后自动记入历史。
 	private void showPasteTextDialog()
 	{
-		final float density = getResources().getDisplayMetrics().density;
+		final int bg = themeColor(android.R.attr.colorBackground, 0xFF303030);
+		final int fg = themeColor(android.R.attr.textColorPrimary, 0xFFEEEEEE);
+		final int accent = themeColor(android.R.attr.colorAccent, 0xFF1A73E8);
+		final int fillColor = blendColor(bg, fg, 0.07f);
+		final int strokeColor = blendColor(bg, fg, 0.20f);
+		final int mutedColor = blendColor(bg, fg, 0.55f);
+		final int rippleColor = blendColor(bg, accent, 0.16f);
+		final int dividerColor = blendColor(bg, fg, 0.10f);
+
 		final EditText editText = new EditText(this);
 		editText.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-		editText.setMinLines(3);
+		editText.setMinLines(4);
+		editText.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+		editText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+		editText.setTextColor(fg);
 		editText.setHint(R.string.menu_paste);
+		editText.setPadding(dp(14), dp(12), dp(14), dp(12));
+		editText.setBackground(roundedBackground(fillColor, strokeColor));
 
 		final android.widget.LinearLayout container = new android.widget.LinearLayout(this);
 		container.setOrientation(android.widget.LinearLayout.VERTICAL);
-		int pad = (int)(16 * density);
-		container.setPadding(pad, pad / 2, pad, 0);
+		container.setPadding(dp(20), dp(4), dp(20), dp(4));
 		container.addView(editText, new android.widget.LinearLayout.LayoutParams(
 			android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
 			android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -776,14 +824,21 @@ DIALOG_METHODS = r'''	// 粘贴历史：本地 SharedPreferences（JSON），仅
 		{
 			final android.widget.LinearLayout header = new android.widget.LinearLayout(this);
 			header.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+			header.setGravity(android.view.Gravity.CENTER_VERTICAL);
+			header.setPadding(0, dp(16), 0, dp(2));
 			final android.widget.TextView title = new android.widget.TextView(this);
 			title.setText("历史记录");
+			title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12);
+			title.setTextColor(mutedColor);
 			header.addView(title, new android.widget.LinearLayout.LayoutParams(0,
 				android.widget.LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 			final android.widget.TextView clear = new android.widget.TextView(this);
 			clear.setText("清空");
-			clear.setTextColor(0xFF888888);
-			clear.setPadding((int)(12 * density), (int)(8 * density), 0, (int)(8 * density));
+			clear.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+			clear.setTextColor(accent);
+			clear.setPadding(dp(10), dp(6), dp(4), dp(6));
+			clear.setBackground(new android.graphics.drawable.RippleDrawable(
+				android.content.res.ColorStateList.valueOf(rippleColor), null, null));
 			header.addView(clear);
 			container.addView(header);
 
@@ -792,18 +847,26 @@ DIALOG_METHODS = r'''	// 粘贴历史：本地 SharedPreferences（JSON），仅
 			{
 				@Override public android.view.View getView(int position, android.view.View convertView, android.view.ViewGroup parent)
 				{
-					android.view.View v = super.getView(position, convertView, parent);
-					android.widget.TextView tv = v.findViewById(android.R.id.text1);
+					android.widget.TextView tv = new android.widget.TextView(getContext());
+					tv.setText(display.get(position));
+					tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
+					tv.setTextColor(fg);
 					tv.setSingleLine(true);
 					tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-					return v;
+					tv.setPadding(dp(8), dp(13), dp(8), dp(13));
+					tv.setBackground(new android.graphics.drawable.RippleDrawable(
+						android.content.res.ColorStateList.valueOf(rippleColor), null, null));
+					return tv;
 				}
 			};
 			final android.widget.ListView listView = new android.widget.ListView(this);
 			listView.setAdapter(adapter);
+			listView.setDivider(new android.graphics.drawable.ColorDrawable(dividerColor));
+			listView.setDividerHeight(1);
+			listView.setSelector(new android.graphics.drawable.ColorDrawable(0));
 			final android.widget.LinearLayout.LayoutParams listParams = new android.widget.LinearLayout.LayoutParams(
 				android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-				(int)(Math.min(history.size(), 4) * 48 * density));
+				dp(Math.min(history.size(), 4) * 50));
 			container.addView(listView, listParams);
 
 			listView.setOnItemClickListener((parent, view, position, id) -> {
@@ -822,7 +885,7 @@ DIALOG_METHODS = r'''	// 粘贴历史：本地 SharedPreferences（JSON），仅
 							header.setVisibility(android.view.View.GONE);
 							listView.setVisibility(android.view.View.GONE);
 						} else {
-							listParams.height = (int)(Math.min(history.size(), 4) * 48 * density);
+							listParams.height = dp(Math.min(history.size(), 4) * 50);
 							listView.setLayoutParams(listParams);
 						}
 					})
@@ -840,10 +903,10 @@ DIALOG_METHODS = r'''	// 粘贴历史：本地 SharedPreferences（JSON），仅
 			});
 		}
 
-		new AlertDialog.Builder(this)
+		AlertDialog dialog = new AlertDialog.Builder(this)
 			.setTitle(R.string.menu_paste)
 			.setView(container)
-			.setPositiveButton(R.string.menu_paste, (dialog, which) -> {
+			.setPositiveButton(R.string.menu_paste, (d, which) -> {
 				String text = editText.getText().toString();
 				if (text.isEmpty())
 					return;
@@ -851,7 +914,16 @@ DIALOG_METHODS = r'''	// 粘贴历史：本地 SharedPreferences（JSON），仅
 				pasteTextToRemote(text);
 			})
 			.setNegativeButton(android.R.string.cancel, null)
-			.show();
+			.create();
+		// 平板/横屏下限制内容宽度，避免对话框过宽
+		dialog.setOnShowListener(d -> {
+			android.view.Window window = dialog.getWindow();
+			if (window != null)
+				window.setLayout(
+					Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(420)),
+					android.view.WindowManager.LayoutParams.WRAP_CONTENT);
+		});
+		dialog.show();
 	}
 
 '''
@@ -875,13 +947,14 @@ PASTE_METHOD = r'''	// 将文本写入远端剪贴板并发送 Ctrl+V，由远�
 
 '''
 
-if 'loadPasteHistory' not in sa:
+if 'loadPasteHistory' not in sa or 'roundedBackground' not in sa:
     if '\tprivate void showPasteTextDialog()' in sa:
-        # 旧版本（无历史）升级：替换 showPasteTextDialog 整段，保留 pasteTextToRemote。
-        start = sa.index('\tprivate void showPasteTextDialog()')
+        # 旧版本（无历史或旧样式）升级：从历史声明或对话框方法处整体替换，保留 pasteTextToRemote。
+        history_mark = '\t// 粘贴历史：本地 SharedPreferences'
+        start = sa.index(history_mark) if history_mark in sa else sa.index('\tprivate void showPasteTextDialog()')
         end = sa.index('\t// 将文本写入远端剪贴板', start)
         sa = sa[:start] + DIALOG_METHODS + sa[end:]
-        print('    upgraded: SessionActivity.java 粘贴对话框加入历史记录')
+        print('    upgraded: SessionActivity.java 粘贴对话框（历史 + 样式）')
     else:
         # 全新源码：onCreate 之后插入对话框（含历史）与粘贴方法。
         old_hide = '\t\thideSystemBars();\n\t}\n\n\t@Override public void onWindowFocusChanged'
